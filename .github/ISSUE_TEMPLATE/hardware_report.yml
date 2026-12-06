@@ -1,0 +1,33 @@
+name: Hardware compatibility report
+description: Report whether a USB Wi-Fi/NIC or other device works passed through to the VM.
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help grow the compatibility table in the README. Function test only —
+        "device is recognised / shows version". No scans against networks you don't own.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Vendor, model and USB id (lsusb / System Information).
+      placeholder: Alfa AWUS036ACM, MediaTek MT7612U, 0e8d:7612
+    validations:
+      required: true
+  - type: dropdown
+    id: works
+    attributes:
+      label: Result
+      options:
+        - Works (recognised + driver bound)
+        - Partially (recognised, no driver / no monitor mode)
+        - Does not work
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Output of `ip link`, `iw dev`, `lsusb`, dmesg lines. Redacted.
+      render: shell

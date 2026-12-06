@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in cidercell did not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please do **not** paste real IPs, hostnames,
+        customer names or scan results — redact to RFC 5737 / RFC 1918 and example.com.
+  - type: input
+    id: host
+    attributes:
+      label: Host
+      description: Mac model, chip and macOS version.
+      placeholder: MacBook Pro, M5, macOS 27.2
+    validations:
+      required: true
+  - type: input
+    id: utm
+    attributes:
+      label: UTM version
+      placeholder: UTM 5.0.9
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: From ~/VMs/cidercell/logs, redacted. Rendered as shell.
+      render: shell
+  - type: dropdown
+    id: step
+    attributes:
+      label: Which stage
+      options:
+        - fetch-kali
+        - create-vm
+        - provision 00-base (kernel/network)
+        - provision 20-docker
+        - provision 30-artex
+        - provision 40-tools / 50-wifi / 60-shared
+        - provision 70-rawops
+        - start/stop or launcher app
+        - other
+    validations:
+      required: true

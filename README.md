@@ -108,11 +108,27 @@ git clone https://github.com/koljasagorski/cidercell && cd cidercell
 bin/fetch-kali.sh    # download + verify the Kali arm64 cloud image
 bin/create-vm.sh     # build the UTM VM (asks once for permission to control UTM)
 bin/provision.sh     # kernel, firewall, Docker, ARTEX, tool modules
-bin/start.sh         # boot, tunnel, open ARTEX in the browser
+bin/start.sh         # boot, tunnel, open ARTEX at http://localhost:8787
 ```
 
-> `bin/provision.sh` and `bin/start.sh` are still being written. This is a prototype; see the
-> roadmap. Detailed documentation lands in [`docs/`](docs/).
+First-run niceties: `bin/setup-hooks.sh` installs the gitleaks pre-commit hook, and
+`cp cidercell.conf.example cidercell.conf` gives you a local (git-ignored) settings file to tune
+modules and VM size. Prefer the app? `launcher/build.sh` builds `~/Applications/cidercell.app`,
+which runs `start.sh` on open and `stop.sh` on quit — no autostart.
+
+> The VM is **headless**: you reach ARTEX's web UI through an SSH tunnel at
+> `http://localhost:8787`, **not** by browsing to the VM's IP.
+
+## Documentation
+
+| Doc | What's in it |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Host/VM split, networks, firewall, the two pentest tiers |
+| [docs/utm-setup.md](docs/utm-setup.md) | What's automated vs. the manual UTM/GUI steps |
+| [docs/usb-passthrough.md](docs/usb-passthrough.md) | Passing USB Wi-Fi / NICs through to the VM |
+| [docs/modules.md](docs/modules.md) | Every feature flag and what it adds |
+| [docs/rawops.md](docs/rawops.md) | Letting the agent run raw-packet / L2 tools, safely |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Kernel swap, networking, UI access, hardware |
 
 ## Hardware compatibility
 
