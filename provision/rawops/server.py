@@ -104,6 +104,35 @@ def _target_iface_ok(iface: str) -> bool:
     return Path(f"/sys/class/net/{iface}").exists()
 
 
+def _iface_networks(iface: str) -> list[ipaddress.IPv4Network]:
+    """The IPv4 networks configured on an interface (from `ip -o -4 addr`)."""
+    nets: list[ipaddress.IPv4Network] = []
+    try:
+        p = subprocess.run(["ip", "-o", "-4", "addr", "show", "dev", iface],
+                           capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return nets
+    for line in p.stdout.splitlines():
+        m = re.search(r"\binet\s+(\d+\.\d+\.\d+\.\d+/\d+)", line)
+        if m:
+            try:
+                nets.append(ipaddress.ip_network(m.group(1), strict=False))
+            except ValueError:
+                pass
+    return nets
+
+
+def _iface_subnet_in_scope(iface: str) -> bool:
+    """True only if the interface has at least one IPv4 network and every one of them lies
+    fully inside an approved scope network. Fail-closed: an interface with no IPv4 (not yet on
+    the target subnet) is not in scope, so layer-2 tools that act on the whole segment refuse."""
+    nets = _iface_networks(iface)
+    if not nets:
+        return False
+    scope = _scope_networks()
+    return all(any(n.version == s.version and n.subnet_of(s) for s in scope) for n in nets)
+
+
 def _run(argv: list[str], timeout: int = 180) -> dict:
     _audit("run", argv=argv)
     try:
@@ -199,6 +228,9 @@ def arp_scan(interface: str) -> str:
     Passive to the extent arp-scan is; needs CAP_NET_RAW."""
     if not _target_iface_ok(interface):
         return json.dumps({"ok": False, "output": f"{interface} is not a usable target interface"})
+    if not _iface_subnet_in_scope(interface):
+        return json.dumps({"ok": False, "output": f"{interface}'s subnet is not fully inside the "
+                           "approved scope (arp-scan --localnet would touch the whole segment)"})
     return json.dumps(_run(["arp-scan", "--interface", interface, "--localnet", "--retry", "2"], timeout=300))
 
 
@@ -209,6 +241,9 @@ def responder_start(interface: str, analyze: bool = True) -> str:
     requires the operator to have armed the service (scope_show). Returns a job id."""
     if not _target_iface_ok(interface):
         return json.dumps({"ok": False, "output": f"{interface} is not a usable target interface"})
+    if not _iface_subnet_in_scope(interface):
+        return json.dumps({"ok": False, "output": f"{interface}'s subnet is not fully inside the "
+                           "approved scope; Responder acts on the whole L2 segment"})
     if not analyze and not _armed():
         return json.dumps({"ok": False, "output": "active poisoning is not armed; operator must "
                            "write authorization into /etc/cidercell/rawops-armed first"})
@@ -223,6 +258,9 @@ def mitm6_start(interface: str, target_domain: str) -> str:
     Active attack: requires the service to be armed by the operator. Returns a job id."""
     if not _target_iface_ok(interface):
         return json.dumps({"ok": False, "output": f"{interface} is not a usable target interface"})
+    if not _iface_subnet_in_scope(interface):
+        return json.dumps({"ok": False, "output": f"{interface}'s subnet is not fully inside the "
+                           "approved scope; mitm6 acts on the whole L2 segment"})
     if not _armed():
         return json.dumps({"ok": False, "output": "mitm6 is an active attack; operator must arm "
                            "the service (/etc/cidercell/rawops-armed) first"})

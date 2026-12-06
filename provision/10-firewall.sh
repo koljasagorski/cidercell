@@ -17,9 +17,14 @@ apt_install nftables
 # When the rawops MCP helper is enabled, ARTEX containers reach it on the host via
 # host.docker.internal (the docker0 bip). Open that one port to the docker bridges only;
 # with rawops off the port isn't even listening, so we keep it closed.
+RAWOPS_PORT="${RAWOPS_PORT:-8799}"
 if [ "${MOD_RAWOPS:-0}" = 1 ]; then
-  RAWOPS_INPUT="iifname { \"docker0\", \"br-*\" } tcp dport ${RAWOPS_PORT:-8799} accept"
+  # Guard FIRST so an opened target interface (@open_ifaces accept, below) can never expose the
+  # MCP control port to a target network; then allow it from the docker bridges only.
+  RAWOPS_GUARD="tcp dport $RAWOPS_PORT iifname != { \"docker0\", \"br-*\", \"lo\" } drop"
+  RAWOPS_INPUT="iifname { \"docker0\", \"br-*\" } tcp dport $RAWOPS_PORT accept"
 else
+  RAWOPS_GUARD="# rawops disabled (MOD_RAWOPS=0)"
   RAWOPS_INPUT="# rawops disabled (MOD_RAWOPS=0): the MCP port stays closed"
 fi
 
@@ -38,6 +43,11 @@ table inet cidercell {
   set open_ifaces {
     type ifname
   }
+  # Interfaces the operator brought up with DHCP (cidercell-net up <if> dhcp);
+  # DHCP client replies are accepted only on these, not on every interface.
+  set dhcp_ifaces {
+    type ifname
+  }
 
   chain input {
     type filter hook input priority filter - 10; policy drop;
@@ -47,9 +57,11 @@ table inet cidercell {
     meta l4proto ipv6-icmp accept
     icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 20/second accept
     iifname "mgmt0" ip saddr @mgmt_net4 tcp dport 22 accept
-    # DHCP / DHCPv6 replies when the operator brings a target NIC up with DHCP
-    udp sport 67 udp dport 68 accept
-    udp sport 547 udp dport 546 accept
+    # DHCP / DHCPv6 replies only on interfaces the operator brought up with DHCP
+    iifname @dhcp_ifaces udp sport 67 udp dport 68 accept
+    iifname @dhcp_ifaces udp sport 547 udp dport 546 accept
+    # Keep the MCP control port off target networks even once an interface is opened
+    $RAWOPS_GUARD
     iifname @open_ifaces accept
     # containers may reach the VM's DNS resolver only
     iifname { "docker0", "br-*" } meta l4proto { tcp, udp } th dport 53 accept

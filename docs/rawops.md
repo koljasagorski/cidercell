@@ -40,6 +40,7 @@ goes through one boundary that is **scope-checked, token-authenticated and fully
 | **Scope file** | `/etc/cidercell/rawops-scope` — IPs/CIDRs you approve. Every IP target is checked against it. The agent **cannot** edit it. |
 | **Arming file** | Active attacks (Responder poisoning, mitm6) refuse to run unless `/etc/cidercell/rawops-armed` contains the exact line `I HAVE WRITTEN AUTHORIZATION`. Listen-only (analyze, captures, discovery) works without it. |
 | **Interface guard** | The management interface (`mgmt0`) and loopback can never be targets. |
+| **Interface scope** | Layer-2 tools (arp-scan, Responder, mitm6) act on a whole segment, so they refuse unless the interface's own subnet is fully inside an approved scope network. |
 | **Bearer token** | `/etc/cidercell/rawops.token` (generated, 0640). ARTEX sends it on every MCP call; the check is constant-time. |
 | **Audit log** | `/var/log/cidercell/rawops-audit.jsonl` — every tool invocation, every auth rejection. |
 | **Least privilege** | Runs as the `rawops` system user with only three capabilities, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`. Not root. |

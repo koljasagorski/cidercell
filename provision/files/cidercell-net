@@ -41,6 +41,8 @@ case "${1:-}" in
     guard "${2:-}"; ip link set "$2" up
     if [ "${3:-}" = dhcp ]; then
       command -v dhclient >/dev/null || die "dhclient missing (apt install isc-dhcp-client)"
+      # Accept DHCP replies on this interface only while it is up with DHCP.
+      nft add element inet cidercell dhcp_ifaces "{ \"$2\" }" 2>/dev/null || true
       dhclient -1 -v "$2"
     else
       [ -n "${3:-}" ] || die "usage: up <if> dhcp|<cidr> [gateway]"
@@ -51,6 +53,7 @@ case "${1:-}" in
   down)
     guard "${2:-}"; dhcp_release "$2"; ip addr flush dev "$2"; ip link set "$2" down
     nft delete element inet cidercell open_ifaces "{ \"$2\" }" 2>/dev/null || true
+    nft delete element inet cidercell dhcp_ifaces "{ \"$2\" }" 2>/dev/null || true
     echo "[+] $2 down" ;;
   open)
     guard "${2:-}"; nft add element inet cidercell open_ifaces "{ \"$2\" }"

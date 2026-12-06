@@ -48,12 +48,12 @@ SCOPE
 #   echo 'I HAVE WRITTEN AUTHORIZATION' | sudo tee /etc/cidercell/rawops-armed
 rm -f /etc/cidercell/rawops-armed
 
-# ARTEX containers each sit on their own docker bridge and reach the host via
-# host.docker.internal (host-gateway), which resolves to *their* bridge's gateway — a
-# different host IP per network. Rather than guess one, bind to all interfaces inside the
-# VM. This is safe here: the guest nftables firewall drops 8799 from every target/USB
-# interface, only docker bridges and localhost can reach it, and every call still needs the
-# bearer token. (This is an in-VM service behind the firewall, not a host-Mac service.)
+# ARTEX containers reach the host via host.docker.internal (the docker0 bip). Bind to all
+# interfaces inside the VM, because the port must be reachable from the docker bridges. The
+# exposure is contained by an EXPLICIT firewall guard in 10-firewall.sh:
+#   tcp dport 8799 iifname != { docker0, br-*, lo } drop   (placed before @open_ifaces accept)
+# so even after the operator opens a target interface, 8799 is dropped on it; only the docker
+# bridges and localhost reach the service, and every call still needs the bearer token.
 BIND="0.0.0.0"
 install -m 644 "$CC_PROV_DIR/rawops/cidercell-rawops.service" /etc/systemd/system/cidercell-rawops@.service
 systemctl daemon-reload
