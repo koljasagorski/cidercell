@@ -1,0 +1,35 @@
+#cloud-config
+# cidercell first-boot configuration (NoCloud seed, rendered by bin/create-vm.sh).
+# Double-underscore placeholders are filled in on the host; the rendered file lives in
+# $HOME/VMs/cidercell/seed and never in git.
+hostname: __HOSTNAME__
+manage_etc_hosts: true
+users:
+  - name: __USER__
+    gecos: cidercell operator
+    groups: [sudo, adm]
+    shell: /bin/bash
+    lock_passwd: false
+    # console-only password (serial/display login). SSH accepts keys only.
+    passwd: "__PASSWORD_HASH__"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - "__SSH_PUBKEY__"
+disable_root: true
+ssh_pwauth: false
+package_update: true
+packages:
+  - openssh-server
+  - qemu-guest-agent
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-cidercell.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      AllowUsers __USER__
+runcmd:
+  - [systemctl, enable, --now, ssh]
+  - [systemctl, enable, --now, qemu-guest-agent]
+  - [sh, -c, "echo 'cidercell: cloud-init finished' > /etc/cidercell-firstboot"]
