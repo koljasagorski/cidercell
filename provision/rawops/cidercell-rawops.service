@@ -1,0 +1,28 @@
+[Unit]
+Description=cidercell rawops: raw-packet/L2 tool bridge for the ARTEX agent (MCP over HTTP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Minimal privileges: no full root, only the capabilities raw tools need.
+User=rawops
+Group=rawops
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/log/cidercell /run/cidercell-rawops
+RuntimeDirectory=cidercell-rawops
+StateDirectory=cidercell
+Environment=CC_RAWOPS_HOST=%i
+Environment=CC_RAWOPS_PORT=8799
+Environment=CC_MGMT_IFACE=mgmt0
+ExecStart=/opt/cidercell/rawops/.venv/bin/python /opt/cidercell/rawops/server.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
