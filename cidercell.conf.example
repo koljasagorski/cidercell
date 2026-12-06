@@ -45,3 +45,14 @@ MOD_CREDS=1
 MOD_SECRETS=1
 MOD_MLX=0
 MOD_KRITIS_REPORTING=0
+# ARTEX worker image with internal-network tooling (netexec, impacket, ... via SOCKS).
+# Lets the ARTEX agent test local networks; raw-packet tools stay with the operator.
+MOD_WORKER_PLUS=1
+# Stufe 2: let the ARTEX AGENT run raw-packet/L2 tools (nmap -sS/-O, arp-scan, Responder,
+# mitm6, tcpdump) through a hardened MCP helper. 0=off. Active poisoning stays disarmed
+# until you write authorization into the VM. Only with signed scope. See docs/rawops.md.
+MOD_RAWOPS=0
+
+# --- Wi-Fi ------------------------------------------------------------------
+WIFI_REGDOM="DE"           # regulatory domain for USB Wi-Fi adapters
+WIFI_RTL88XXAU_DKMS=0      # 1 = out-of-tree aircrack-ng RTL8812AU driver instead of rtw88

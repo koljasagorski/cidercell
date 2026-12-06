@@ -1,0 +1,15 @@
+#!/bin/sh
+# pc <command> [args]: run a TCP tool through this task's SOCKS5 egress proxy.
+# Example: pc nxc smb 192.0.2.10 -u alice -p '...'
+# The proxy only lets through targets approved in the ARTEX task scope.
+set -eu
+p="${ALL_PROXY:-}"
+[ -n "$p" ] || { echo "pc: ALL_PROXY is not set (not inside an ARTEX worker?)" >&2; exit 1; }
+hp="${p#*://}"; host="${hp%:*}"; port="${hp##*:}"
+ip="$(getent hosts "$host" | awk '{print $1; exit}')"
+[ -n "$ip" ] || ip="$host"
+conf="$(mktemp "${TMPDIR:-/tmp}/proxychains.XXXXXX")"
+trap 'rm -f "$conf"' EXIT
+printf 'strict_chain\nproxy_dns\nquiet_mode\ntcp_read_time_out 15000\ntcp_connect_time_out 8000\n[ProxyList]\nsocks5 %s %s\n' \
+  "$ip" "$port" > "$conf"
+proxychains4 -f "$conf" "$@"

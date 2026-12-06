@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Host firewall of the VM (nftables), coexisting with Docker's own rules.
+#
+# - Own table "inet cidercell", reloaded atomically; never "flush ruleset",
+#   which would wipe Docker's chains.
+# - Input: SSH only from the management network on mgmt0. ARTEX stays on
+#   127.0.0.1 and is reached through an SSH tunnel, so Docker port publishing
+#   cannot expose it on a target interface.
+# - Target interfaces: inbound closed by default. `cidercell-net open <if>`
+#   opens one for tools that need listeners (Responder, mitm6, ntlmrelayx).
+# - Forward: no routing between the management network and target networks;
+#   only Docker bridges may forward (ARTEX workers reach targets via NAT).
+. "$(dirname "$0")/lib.sh"
+
+apt_install nftables
+
+# When the rawops MCP helper is enabled, ARTEX containers reach it on the host via
+# host.docker.internal (the docker0 bip). Open that one port to the docker bridges only;
+# with rawops off the port isn't even listening, so we keep it closed.
+if [ "${MOD_RAWOPS:-0}" = 1 ]; then
+  RAWOPS_INPUT="iifname { \"docker0\", \"br-*\" } tcp dport ${RAWOPS_PORT:-8799} accept"
+else
+  RAWOPS_INPUT="# rawops disabled (MOD_RAWOPS=0): the MCP port stays closed"
+fi
+
+install -d -m 755 /etc/cidercell
+cat > /etc/cidercell/firewall.nft <<EOF
+#!/usr/sbin/nft -f
+# Managed by cidercell (provision/10-firewall.sh). Do not add "flush ruleset".
+table inet cidercell
+delete table inet cidercell
+table inet cidercell {
+  set mgmt_net4 {
+    type ipv4_addr; flags interval
+    elements = { $MGMT_SUBNET }
+  }
+  # Interfaces the operator opened for inbound traffic (cidercell-net open).
+  set open_ifaces {
+    type ifname
+  }
+
+  chain input {
+    type filter hook input priority filter - 10; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname "lo" accept
+    meta l4proto ipv6-icmp accept
+    icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 20/second accept
+    iifname "mgmt0" ip saddr @mgmt_net4 tcp dport 22 accept
+    # DHCP / DHCPv6 replies when the operator brings a target NIC up with DHCP
+    udp sport 67 udp dport 68 accept
+    udp sport 547 udp dport 546 accept
+    iifname @open_ifaces accept
+    # containers may reach the VM's DNS resolver only
+    iifname { "docker0", "br-*" } meta l4proto { tcp, udp } th dport 53 accept
+    # ... and the rawops MCP helper, when enabled
+    $RAWOPS_INPUT
+    limit rate 5/minute log prefix "cidercell-drop-in: " level info
+  }
+
+  chain forward {
+    type filter hook forward priority filter - 10; policy accept;
+    # Docker bridges may use mgmt0 (internet) and any target NIC.
+    iifname "mgmt0" oifname { "docker0", "br-*" } accept
+    oifname "mgmt0" iifname { "docker0", "br-*" } accept
+    # Nothing else is routed into or out of the management network.
+    iifname "mgmt0" counter drop
+    oifname "mgmt0" counter drop
+  }
+}
+EOF
+chmod 644 /etc/cidercell/firewall.nft
+
+cat > /etc/systemd/system/cidercell-firewall.service <<'EOF'
+[Unit]
+Description=cidercell nftables rules (coexist with Docker)
+Wants=network-pre.target
+Before=network-pre.target docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/cidercell/firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/cidercell/firewall.nft
+ExecStop=/usr/sbin/nft delete table inet cidercell
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# The stock nftables.service flushes the whole ruleset on reload: keep it off.
+systemctl disable --now nftables.service >/dev/null 2>&1 || true
+systemctl daemon-reload
+nft -c -f /etc/cidercell/firewall.nft
+systemctl enable cidercell-firewall.service >/dev/null
+systemctl restart cidercell-firewall.service
+
+install -m 755 "$CC_PROV_DIR/files/cidercell-net" /usr/local/bin/cidercell-net
+ok "firewall active (nft table inet cidercell); helper: cidercell-net"

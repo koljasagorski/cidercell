@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# cidercell-net: bring target interfaces up/down on purpose, nothing happens on its own.
+#
+#   cidercell-net list                       interfaces, state, driver, USB id
+#   cidercell-net up <if> dhcp               DHCP on a target NIC (USB-RJ45)
+#   cidercell-net up <if> <cidr> [gateway]   static address, optional route
+#   cidercell-net down <if>                  flush addresses, link down
+#   cidercell-net open <if> | close <if>     allow/deny inbound on <if> (Responder & co.)
+#   cidercell-net monitor <wlan> [channel]   Wi-Fi monitor mode
+#   cidercell-net managed <wlan>             back to managed mode
+#
+# The management interface mgmt0 is refused on purpose.
+set -euo pipefail
+
+die() { printf '[x] %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || exec sudo -- "$0" "$@"
+
+guard() {
+  [ -n "${1:-}" ] || die "interface missing"
+  [ "$1" != "mgmt0" ] && [ "$1" != "lo" ] || die "$1 is not a target interface"
+  ip link show "$1" >/dev/null 2>&1 || die "no such interface: $1"
+}
+
+dhcp_release() { dhclient -r "$1" >/dev/null 2>&1 || true; pkill -f "dhcpcd.*$1" 2>/dev/null || true; }
+
+case "${1:-}" in
+  list)
+    printf '%-16s %-6s %-12s %-10s %s\n' IFACE STATE DRIVER USB ADDR
+    for d in /sys/class/net/*; do
+      i=$(basename "$d"); [ "$i" = lo ] && continue
+      st=$(cat "$d/operstate"); drv=$(basename "$(readlink -f "$d/device/driver" 2>/dev/null)" 2>/dev/null || true)
+      usb=""; dev=$(readlink -f "$d/device" 2>/dev/null || true)
+      while [ -n "$dev" ] && [ "$dev" != / ]; do
+        if [ -f "$dev/idVendor" ]; then usb="$(cat "$dev/idVendor"):$(cat "$dev/idProduct")"; break; fi
+        dev=$(dirname "$dev")
+      done
+      addr=$(ip -br -4 addr show "$i" | awk '{print $3}')
+      printf '%-16s %-6s %-12s %-10s %s\n' "$i" "$st" "${drv:--}" "${usb:--}" "${addr:--}"
+    done ;;
+  up)
+    guard "${2:-}"; ip link set "$2" up
+    if [ "${3:-}" = dhcp ]; then
+      command -v dhclient >/dev/null || die "dhclient missing (apt install isc-dhcp-client)"
+      dhclient -1 -v "$2"
+    else
+      [ -n "${3:-}" ] || die "usage: up <if> dhcp|<cidr> [gateway]"
+      ip addr replace "$3" dev "$2"
+      if [ -n "${4:-}" ]; then ip route replace "${5:-default}" via "$4" dev "$2"; fi
+    fi
+    ip -br addr show "$2" ;;
+  down)
+    guard "${2:-}"; dhcp_release "$2"; ip addr flush dev "$2"; ip link set "$2" down
+    nft delete element inet cidercell open_ifaces "{ \"$2\" }" 2>/dev/null || true
+    echo "[+] $2 down" ;;
+  open)
+    guard "${2:-}"; nft add element inet cidercell open_ifaces "{ \"$2\" }"
+    echo "[!] inbound traffic on $2 is now ACCEPTED. Close it again: cidercell-net close $2" ;;
+  close)
+    guard "${2:-}"; nft delete element inet cidercell open_ifaces "{ \"$2\" }" 2>/dev/null || true
+    echo "[+] inbound on $2 closed" ;;
+  monitor)
+    guard "${2:-}"; ip link set "$2" down; iw dev "$2" set type monitor; ip link set "$2" up
+    if [ -n "${3:-}" ]; then iw dev "$2" set channel "$3"; fi
+    iw dev "$2" info ;;
+  managed)
+    guard "${2:-}"; ip link set "$2" down; iw dev "$2" set type managed; ip link set "$2" up
+    iw dev "$2" info ;;
+  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

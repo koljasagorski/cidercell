@@ -34,6 +34,7 @@ cc_load_config() {
   ARTEX_COMMIT="6479ed70f339057118e32b93df238850eed658b7"; ARTEX_UI_PORT=8787
   LLM_BACKEND="cloud"; MLX_PORT=8080; MLX_MODEL="mlx-community/Qwen3-8B-4bit"
   MOD_WEB=1; MOD_AD=1; MOD_WIFI=1; MOD_CREDS=1; MOD_SECRETS=1; MOD_MLX=0; MOD_KRITIS_REPORTING=0
+  MOD_WORKER_PLUS=1; MOD_RAWOPS=0; WIFI_REGDOM="DE"; WIFI_RTL88XXAU_DKMS=0
   if [ -f "$CC_ROOT/cidercell.conf" ]; then
     # shellcheck source=/dev/null
     . "$CC_ROOT/cidercell.conf"
