@@ -74,3 +74,6 @@ __pycache__/
 
 # --- Agent tooling (local only) ---
 .claude/
+
+# local configuration
+cidercell.conf

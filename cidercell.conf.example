@@ -1,0 +1,47 @@
+# cidercell configuration.
+# Copy to cidercell.conf (git-ignored) and adjust. Every value has a default,
+# so an empty or missing cidercell.conf works too.
+
+# --- VM -----------------------------------------------------------------
+VM_NAME="cidercell"
+VM_RAM_MB=8192            # 8 GiB without MLX, 6144 when the MLX server runs on the host
+VM_CPUS=4                 # of 10 host cores (M5: 4P + 6E)
+VM_DISK_GB=64             # qcow2, grows on demand
+VM_USER="cider"           # login user created by cloud-init (SSH key only)
+VM_HOSTNAME="cidercell"
+
+# --- Paths (outside the repo) -------------------------------------------
+VM_HOME="$HOME/VMs/cidercell"           # keys, seed ISO, logs, run state
+KALI_RELEASE="2026.3"
+KALI_DIR="$HOME/VMs/kali-$KALI_RELEASE" # downloaded image + checksums
+
+# --- Management network (UTM "Shared Network", NAT, host-only reachable) --
+MGMT_SUBNET="10.13.37.0/24"
+MGMT_HOST_IP="10.13.37.1"   # the Mac on the vmnet bridge
+MGMT_VM_IP="10.13.37.137"   # static, outside the DHCP pool
+MGMT_DHCP_END="10.13.37.127"
+MGMT_MAC="02:c1:de:ce:11:01"
+
+# --- USB sharing ----------------------------------------------------------
+USB_SHARE_SLOTS=3          # number of USB devices that can be passed through
+USB_DEVICES=""             # VID:PID list to connect on start, e.g. "0e8d:7612 0bda:8153"
+
+# --- ARTEX ----------------------------------------------------------------
+ARTEX_REPO="https://github.com/BaaRai/ARTEX.git"
+ARTEX_REF="v0.7.1"
+ARTEX_COMMIT="6479ed70f339057118e32b93df238850eed658b7"
+ARTEX_UI_PORT=8787         # local port on the Mac (SSH tunnel to the VM loopback)
+
+# --- LLM backend: "cloud" (key entered in the VM) or "mlx" (host) ---------
+LLM_BACKEND="cloud"
+MLX_PORT=8080
+MLX_MODEL="mlx-community/Qwen3-8B-4bit"
+
+# --- Feature modules (1 = install, 0 = skip) ------------------------------
+MOD_WEB=1
+MOD_AD=1
+MOD_WIFI=1
+MOD_CREDS=1
+MOD_SECRETS=1
+MOD_MLX=0
+MOD_KRITIS_REPORTING=0
