@@ -54,7 +54,12 @@ else
   curl -fsSL https://archive.kali.org/archive-key.asc | gpg --quiet --import
   gpg --with-colons --fingerprint "$KALI_KEY_FPR" | grep -q "fpr:::::::::$KALI_KEY_FPR:" \
     || die "Kali signing key fingerprint mismatch"
-  gpg --verify SHA256SUMS.gpg SHA256SUMS || die "GPG signature check FAILED"
+  # Accept only a good signature made by the pinned key: VALIDSIG's last field is
+  # the primary key fingerprint. Any other imported key must not count.
+  gpg --status-fd 1 --verify SHA256SUMS.gpg SHA256SUMS 2>/dev/null \
+    | awk -v fpr="$KALI_KEY_FPR" '$2 == "VALIDSIG" && $NF == fpr {found=1} END {exit !found}' \
+    || die "GPG signature check FAILED (no valid signature by $KALI_KEY_FPR)"
+  ok "SHA256SUMS signed by the Kali archive key $KALI_KEY_FPR"
   [ -f "$FILE" ] || curl -fL --progress-bar -o "$FILE" "$BASE/$FILE"
   awk -v f="$FILE" '$2 == f' SHA256SUMS | shasum -a 256 -c - || die "checksum mismatch"
   ok "installer verified: $KALI_DIR/$FILE (see docs/utm-setup.md, manual install path)"
