@@ -1,0 +1,76 @@
+# --- VM images and disks (never commit, they live in ~/VMs) ---
+*.utm
+*.qcow2
+*.iso
+*.img
+*.raw
+*.vmdk
+*.vdi
+*.7z
+*.tar.xz
+*.xz
+
+# --- Secrets, local config, credentials ---
+.env
+.env.*
+!.env.example
+!*.example
+config.json
+*.local.conf
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.asc
+*.gpg
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.pub
+known_hosts*
+*token*
+!*token*.example
+*.secret
+
+# --- Runtime state, logs ---
+*.log
+logs/
+*.pid
+run/
+state/
+
+# --- Host <-> VM exchange folder: content stays local ---
+shared/*
+!shared/.gitkeep
+
+# --- MLX: virtualenv and models ---
+mlx/.venv/
+mlx/models/
+mlx/cache/
+*.safetensors
+*.gguf
+*.npz
+
+# --- Build artefacts ---
+build/
+dist/
+*.app/
+launcher/build/
+*.o
+*.dSYM/
+__pycache__/
+*.pyc
+
+# --- OS / editor noise ---
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- Agent tooling (local only) ---
+.claude/
