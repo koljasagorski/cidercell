@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
+  <title id="title">cidercell</title>
+  <desc id="desc">cidercell logo: a neon hexagonal cell with prison bars and a shell prompt, next to a glitched monospace wordmark.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05070a"/>
+      <stop offset="1" stop-color="#0b1410"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#39ff14" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#000" fill-opacity="0.22"/>
+    </pattern>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softglow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="hexclip">
+      <polygon points="200,62 324,134 324,278 200,350 76,278 76,134"/>
+    </clipPath>
+  </defs>
+
+  <!-- background -->
+  <rect width="1280" height="400" rx="18" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="18" fill="url(#grid)"/>
+
+  <!-- hexagonal cell -->
+  <g filter="url(#glow)">
+    <polygon points="200,62 324,134 324,278 200,350 76,278 76,134"
+             fill="#0c1a12" stroke="#39ff14" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+  <!-- cell bars -->
+  <g clip-path="url(#hexclip)" stroke="#39ff14" stroke-opacity="0.28" stroke-width="5">
+    <line x1="120" y1="40" x2="120" y2="380"/>
+    <line x1="160" y1="40" x2="160" y2="380"/>
+    <line x1="240" y1="40" x2="240" y2="380"/>
+    <line x1="280" y1="40" x2="280" y2="380"/>
+  </g>
+  <!-- leaf on the cell: the "cider" hint -->
+  <g filter="url(#softglow)">
+    <path d="M214 60 C 226 30, 258 22, 282 30 C 270 54, 246 66, 214 60 Z"
+          fill="#ffb000" fill-opacity="0.92" stroke="#ffd166" stroke-width="2"/>
+    <path d="M214 60 C 236 48, 256 40, 278 33" fill="none" stroke="#7a4a00" stroke-width="2"/>
+  </g>
+  <!-- shell prompt inside the cell -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-weight="700" filter="url(#softglow)">
+    <text x="128" y="236" font-size="84" fill="#39ff14">&gt;</text>
+    <rect x="190" y="222" width="58" height="12" fill="#39ff14">
+      <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.5;0.5;1" dur="1.1s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- wordmark with chromatic glitch -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-weight="800" font-size="118" letter-spacing="2">
+    <text x="384" y="218" fill="#00e5ff" fill-opacity="0.55">cidercell</text>
+    <text x="392" y="222" fill="#ff2bd6" fill-opacity="0.45">cidercell</text>
+    <text x="388" y="220" fill="#d7ffd0" filter="url(#softglow)">cidercell</text>
+  </g>
+  <!-- glitch slices -->
+  <rect x="470" y="128" width="160" height="4" fill="#39ff14" fill-opacity="0.55"/>
+  <rect x="770" y="232" width="110" height="4" fill="#ff2bd6" fill-opacity="0.5"/>
+  <rect x="980" y="150" width="70" height="4" fill="#00e5ff" fill-opacity="0.5"/>
+
+  <!-- tagline -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
+    <text x="392" y="270" font-size="27" fill="#39ff14" filter="url(#softglow)">c1d3rc3ll :: kali-in-a-cell for apple silicon</text>
+    <text x="392" y="318" font-size="18" fill="#8fd694" fill-opacity="0.85">[ arm64 ] [ sandbox: required ] [ usb: passthrough ] [ uid 1337 ]</text>
+  </g>
+
+  <!-- corner brackets -->
+  <g stroke="#39ff14" stroke-opacity="0.7" stroke-width="3" fill="none">
+    <path d="M22 54V22H54"/><path d="M1226 22H1258V54"/>
+    <path d="M22 346V378H54"/><path d="M1226 378H1258V346"/>
+  </g>
+
+  <!-- CRT scanlines on top -->
+  <rect width="1280" height="400" rx="18" fill="url(#scan)"/>
+</svg>
