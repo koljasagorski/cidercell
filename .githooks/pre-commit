@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# cidercell pre-commit hook: refuse commits that leak secrets or personal data.
+# Enable once per clone with: bin/setup-hooks.sh  (sets core.hooksPath=.githooks)
+set -euo pipefail
+
+fail() { printf '\033[31m[pre-commit] %s\033[0m\n' "$*" >&2; exit 1; }
+
+command -v gitleaks >/dev/null 2>&1 \
+  || fail "gitleaks not found. Install it (brew install gitleaks) before committing."
+
+# 1) Secret scan of the staged changes.
+gitleaks git --pre-commit --staged --redact --no-banner --verbose \
+  || fail "gitleaks found potential secrets in the staged changes."
+
+# 2) Personal home paths. Use \$HOME or relative paths in this repo.
+#    The pattern is assembled so this file does not match itself.
+home_pat='/'"Users"'/[A-Za-z0-9._-]+'
+if git diff --cached --diff-filter=ACMR -U0 | grep -E '^\+' | grep -vE '^\+\+\+' \
+     | grep -Eq "$home_pat"; then
+  git diff --cached --diff-filter=ACMR -U0 | grep -E '^\+' | grep -En "$home_pat" >&2 || true
+  fail "staged changes contain a personal macOS home path. Use \$HOME instead."
+fi
+
+# 3) Large or binary VM artefacts that slipped past .gitignore.
+while IFS= read -r f; do
+  [ -f "$f" ] || continue
+  size=$(wc -c <"$f" | tr -d ' ')
+  if [ "$size" -gt 5242880 ]; then
+    fail "$f is larger than 5 MiB. VM images and models do not belong in git."
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+exit 0
