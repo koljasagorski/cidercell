@@ -3,9 +3,10 @@
 #
 # - Own table "inet cidercell", reloaded atomically; never "flush ruleset",
 #   which would wipe Docker's chains.
-# - Input: SSH only from the management network on mgmt0. ARTEX stays on
-#   127.0.0.1 and is reached through an SSH tunnel, so Docker port publishing
-#   cannot expose it on a target interface.
+# - Input: SSH and the ARTEX UI only from the management network on mgmt0.
+#   ARTEX publishes its UI bound to the mgmt IP ($MGMT_VM_IP) alone, and the
+#   input rule is scoped to mgmt0 + the mgmt subnet, so neither Docker port
+#   publishing nor the firewall ever exposes the UI on a target interface.
 # - Target interfaces: inbound closed by default. `cidercell-net open <if>`
 #   opens one for tools that need listeners (Responder, mitm6, ntlmrelayx).
 # - Forward: no routing between the management network and target networks;
@@ -17,6 +18,7 @@ apt_install nftables
 # When the rawops MCP helper is enabled, ARTEX containers reach it on the host via
 # host.docker.internal (the docker0 bip). Open that one port to the docker bridges only;
 # with rawops off the port isn't even listening, so we keep it closed.
+ARTEX_UI_PORT="${ARTEX_UI_PORT:-8787}"
 RAWOPS_PORT="${RAWOPS_PORT:-8799}"
 if [ "${MOD_RAWOPS:-0}" = 1 ]; then
   # Guard FIRST so an opened target interface (@open_ifaces accept, below) can never expose the
@@ -57,6 +59,10 @@ table inet cidercell {
     meta l4proto ipv6-icmp accept
     icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 20/second accept
     iifname "mgmt0" ip saddr @mgmt_net4 tcp dport 22 accept
+    # ARTEX web UI: reachable from the Mac over the host-only mgmt net, no SSH tunnel.
+    # Scoped to mgmt0 + the mgmt subnet exactly like SSH; Docker publishes the UI bound
+    # to $MGMT_VM_IP only, so it is never exposed on a passed-through target NIC.
+    iifname "mgmt0" ip saddr @mgmt_net4 tcp dport $ARTEX_UI_PORT accept
     # DHCP / DHCPv6 replies only on interfaces the operator brought up with DHCP
     iifname @dhcp_ifaces udp sport 67 udp dport 68 accept
     iifname @dhcp_ifaces udp sport 547 udp dport 546 accept

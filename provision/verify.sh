@@ -6,6 +6,10 @@ set -uo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:$PATH"
 # shellcheck source=/dev/null
 [ -f /var/lib/cidercell/modules ] && . /var/lib/cidercell/modules
+# shellcheck source=/dev/null
+[ -f /etc/cidercell/cidercell.env ] && . /etc/cidercell/cidercell.env
+MGMT_VM_IP="${MGMT_VM_IP:-10.13.37.137}"
+ARTEX_UI_PORT="${ARTEX_UI_PORT:-8787}"
 
 row() { printf '| %-18s | %-8s | %-6s | %s |\n' "$1" "$2" "$3" "$4"; }
 check() { # name module binary cmd...
@@ -59,7 +63,7 @@ check docker core docker docker --version
 check "docker compose" core docker docker compose version
 
 echo; echo "## ARTEX"
-if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then echo "health: OK"; else echo "health: DOWN"; fi
+if curl -fsS "http://$MGMT_VM_IP:$ARTEX_UI_PORT/api/health" >/dev/null 2>&1; then echo "health: OK"; else echo "health: DOWN"; fi
 ( cd /opt/artex 2>/dev/null && docker compose ps --format '{{.Service}}: {{.State}}' 2>/dev/null )
 grep -E '^(ARTEX_SANDBOX|ARTEX_BIND_ADDR|ARTEX_WORKER_IMAGE|ARTEX_LLM_PROVIDER)=' /opt/artex/.env 2>/dev/null
 

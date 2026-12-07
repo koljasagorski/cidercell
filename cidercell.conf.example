@@ -30,7 +30,7 @@ USB_DEVICES=""             # VID:PID list to connect on start, e.g. "0e8d:7612 0
 ARTEX_REPO="https://github.com/BaaRai/ARTEX.git"
 ARTEX_REF="v0.7.1"
 ARTEX_COMMIT="6479ed70f339057118e32b93df238850eed658b7"
-ARTEX_UI_PORT=8787         # local port on the Mac (SSH tunnel to the VM loopback)
+ARTEX_UI_PORT=8787         # ARTEX UI port; reach it at http://$MGMT_VM_IP:$ARTEX_UI_PORT (no tunnel)
 
 # --- LLM backend: "cloud" (key entered in the VM) or "mlx" (host) ---------
 LLM_BACKEND="cloud"

@@ -52,14 +52,14 @@ device for SPICE redirection; the menu is the reliable path.
 The VM is headless (no desktop), but UTM still gives you a **serial console** window. cidercell
 adds `console=ttyAMA0,115200` to the kernel command line precisely so that if networking ever
 fails you can still log in on that console and fix it. You normally never need it — you work
-through SSH and the tunnelled ARTEX UI.
+through SSH and the ARTEX UI on the management net.
 
 ## Normal operation (no GUI)
 
 Day to day you don't open UTM at all:
 
 ```sh
-bin/start.sh        # boot VM, wait for SSH, open the ARTEX tunnel, open the browser
+bin/start.sh        # boot VM, wait for SSH, open ARTEX at http://10.13.37.137:8787
 bin/stop.sh         # clean guest shutdown
 ```
 
@@ -74,7 +74,7 @@ runs `start.sh` on open and `stop.sh` on quit. No autostart.
 | Guest | Kali Linux arm64, generic kernel |
 | RAM / vCPU / disk | `VM_RAM_MB` (8192) / `VM_CPUS` (4) / `VM_DISK_GB` (64), tunable |
 | Management net | UTM Shared/vmnet `10.13.37.0/24`, host `.1`, VM `.137` (`mgmt0`) |
-| ARTEX UI | VM `127.0.0.1:8787`, reached via SSH tunnel `localhost:8787` |
+| ARTEX UI | `http://10.13.37.137:8787` from the Mac (bound to the mgmt IP, no tunnel) |
 | Credentials & logs | `$HOME/VMs/cidercell/` (keys, console password, logs) — never in git |
 
 ## Rebuild / teardown

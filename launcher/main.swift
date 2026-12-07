@@ -64,7 +64,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openUI() {
-        if let url = URL(string: "http://localhost:8787") { NSWorkspace.shared.open(url) }
+        // start.sh writes the live UI URL (ARTEX on the mgmt net); fall back to the default.
+        let urlFile = "\(NSHomeDirectory())/VMs/cidercell/run/ui-url"
+        var ui = "http://10.13.37.137:8787"
+        if let s = try? String(contentsOfFile: urlFile, encoding: .utf8) {
+            let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { ui = trimmed }
+        }
+        if let url = URL(string: ui) { NSWorkspace.shared.open(url) }
     }
 
     @objc private func restart() {

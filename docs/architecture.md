@@ -13,13 +13,13 @@ cidercell keeps a hard line between the **host** (your Mac, which stays clean) a
   │        │  host 10.13.37.1  ──────────────────────────────── bound to   │
   │        │                                                   10.13.37.1  │
   └────────┼───────────────────────────────────────────────────────────────┘
-           │ mgmt0 = 10.13.37.137         SSH tunnel: localhost:8787 ─▶ VM:8787
+           │ mgmt0 = 10.13.37.137   Mac browser ─▶ http://10.13.37.137:8787
   ┌────────┼───────────────────────────────────────────────────────────────┐
   │        ▼                              Kali arm64 VM (generic kernel)     │
   │  nftables (default-deny): SSH + ARTEX only from the management net       │
   │                                                                          │
   │  Docker ── ARTEX ───────────────────────────────────────────────────┐   │
-  │   postgres · artex (UI 127.0.0.1:8787) · artex-runner ·              │   │
+  │   postgres · artex (UI 10.13.37.137:8787) · artex-runner ·           │   │
   │   artex-worker(+plus) · artex-egress-proxy (scope-gated SOCKS/HTTP)  │   │
   │                                                                      │   │
   │  cidercell-rawops (opt., MOD_RAWOPS): CAP_NET_RAW/ADMIN, MCP to ARTEX│   │
@@ -41,15 +41,16 @@ cidercell keeps a hard line between the **host** (your Mac, which stays clean) a
 ## The management network
 
 A dedicated UTM "Shared" (vmnet) network, `10.13.37.0/24`. The host is `.1`, the VM is `.137`
-(pinned by MAC → `mgmt0` via systemd-networkd). This network carries **only** SSH and the
-tunnelled ARTEX UI. Target networks arrive on *separate* passed-through USB interfaces and never
-touch `mgmt0`.
+(pinned by MAC → `mgmt0` via systemd-networkd). This host-only network carries **only** SSH and
+the ARTEX UI. Target networks arrive on *separate* passed-through USB interfaces and never touch
+`mgmt0`.
 
 ## Guest firewall
 
 An nftables table `inet cidercell` (it coexists with Docker's rules rather than flushing them):
 
-- **input:** SSH only from the management net on `mgmt0`; everything else dropped.
+- **input:** SSH and the ARTEX UI (port 8787) only from the management net on `mgmt0`;
+  everything else dropped.
 - **forward:** Docker bridges route as normal; nothing is allowed to route *into* the management
   net from a target interface.
 - Target interfaces stay **down and silent** until the operator explicitly opens one with the
@@ -68,6 +69,8 @@ egress proxy. cidercell does **not** patch ARTEX or loosen that sandbox.
 
 ## Reaching the UI
 
-The VM is headless. `bin/start.sh` opens an SSH tunnel so `http://localhost:8787` on your Mac
-reaches ARTEX's UI (which binds to `127.0.0.1` inside the VM). You never browse to the VM's IP,
-and the UI is never exposed on any network.
+The VM is headless. ARTEX publishes its UI bound to the VM's management IP alone
+(`10.13.37.137:8787`), so you browse to **`http://10.13.37.137:8787`** on your Mac directly — no
+SSH tunnel. The bind address plus an `mgmt0`-scoped firewall rule keep the UI on the host-only
+management network; it is never reachable from a passed-through target interface or the internet.
+`bin/start.sh` (and the launcher's *Open ARTEX UI*) open that URL for you.

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Start cidercell: VM -> SSH -> (MLX) -> USB devices -> tunnel -> ARTEX health -> browser.
+# Start cidercell: VM -> SSH -> (MLX) -> USB devices -> ARTEX health -> browser.
 #
-#   bin/start.sh                 everything, opens http://localhost:8787
+#   bin/start.sh                 everything, opens the ARTEX UI on the mgmt net
 #   bin/start.sh --no-browser    do not open the browser
 #
-# Leftovers of a crashed session (stale tunnel, MLX server, pid files) are cleaned
-# up first. Nothing here installs autostart hooks of any kind.
+# The ARTEX UI is reached directly over the host-only management network
+# (http://$MGMT_VM_IP:$ARTEX_UI_PORT) -- no SSH tunnel. Leftovers of a crashed
+# session (an old tunnel socket, MLX server, pid files) are cleaned up first.
+# Nothing here installs autostart hooks of any kind.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 cc_load_config
@@ -15,20 +17,15 @@ OPEN_BROWSER=1
 [ "${1:-}" = "--no-browser" ] && OPEN_BROWSER=0
 mkdir -p "$CC_RUN" "$CC_LOG"
 TUNNEL_SOCK="$CC_RUN/tunnel.sock"
-UI_URL="http://localhost:$ARTEX_UI_PORT"
+UI_URL="http://$MGMT_VM_IP:$ARTEX_UI_PORT"
 
 # --- 0. clean up after a crash --------------------------------------------
+# Older versions tunnelled the UI over SSH; close any socket they left behind.
 if [ -S "$TUNNEL_SOCK" ]; then
-  if ssh -S "$TUNNEL_SOCK" -O check cidercell >/dev/null 2>&1; then
-    info "closing tunnel left over from a previous session"
-    ssh -S "$TUNNEL_SOCK" -O exit cidercell >/dev/null 2>&1 || true
-  fi
+  ssh -S "$TUNNEL_SOCK" -O exit cidercell >/dev/null 2>&1 || true
   rm -f "$TUNNEL_SOCK"
 fi
 "$CC_ROOT/mlx/serve.sh" cleanup >/dev/null 2>&1 || true
-if lsof -nP -iTCP:"$ARTEX_UI_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  die "local port $ARTEX_UI_PORT is busy: $(lsof -nP -iTCP:"$ARTEX_UI_PORT" -sTCP:LISTEN | awk 'NR==2 {print $1" pid "$2}')"
-fi
 
 # --- 1. VM --------------------------------------------------------------------
 case "$(cc_vm_status)" in
@@ -60,15 +57,7 @@ for dev in $USB_DEVICES; do
   fi
 done
 
-# --- 4. tunnel to the ARTEX UI (it listens on the VM's loopback only) --------
-ssh -f -N -M -S "$TUNNEL_SOCK" \
-  -i "$CC_SSH_KEY" -o IdentitiesOnly=yes -o UserKnownHostsFile="$CC_KNOWN_HOSTS" \
-  -o StrictHostKeyChecking=accept-new -o ExitOnForwardFailure=yes \
-  -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
-  -L "127.0.0.1:$ARTEX_UI_PORT:127.0.0.1:8787" \
-  "$VM_USER@$MGMT_VM_IP"
-ok "tunnel $UI_URL -> VM 127.0.0.1:8787"
-
+# --- 4. ARTEX UI (published on the VM's mgmt IP, reachable from the Mac) ------
 info "waiting for ARTEX"
 if cc_wait_for 180 curl -fsS "$UI_URL/api/health"; then
   ok "ARTEX is up: $UI_URL"
@@ -76,6 +65,7 @@ else
   die "ARTEX did not answer; check: ssh into the VM, cd /opt/artex && docker compose logs --tail=120 artex"
 fi
 date +%s > "$CC_RUN/session"
+printf '%s\n' "$UI_URL" > "$CC_RUN/ui-url"   # the launcher's "Open ARTEX UI" reads this
 
 if [ -s "$CC_SECRETS/artex-setup-token" ] && [ ! -f "$CC_RUN/setup-done" ]; then
   info "first run: the setup token is in $CC_SECRETS/artex-setup-token"

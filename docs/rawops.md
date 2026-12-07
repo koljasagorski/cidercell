@@ -64,7 +64,7 @@ goes through one boundary that is **scope-checked, token-authenticated and fully
 
 ## Registering it in ARTEX
 
-In the ARTEX UI (reached through the SSH tunnel at `http://localhost:8787`) open
+In the ARTEX UI (at `http://10.13.37.137:8787` on the management net) open
 **System → MCP** and add a remote (Streamable HTTP) server:
 
 - **URL:** `http://host.docker.internal:8799/mcp`

@@ -26,6 +26,8 @@ fi
 CC_USER="${CC_USER:-cider}"
 MGMT_SUBNET="${MGMT_SUBNET:-10.13.37.0/24}"
 MGMT_HOST_IP="${MGMT_HOST_IP:-10.13.37.1}"
+MGMT_VM_IP="${MGMT_VM_IP:-10.13.37.137}"
+ARTEX_UI_PORT="${ARTEX_UI_PORT:-8787}"
 
 apt_install() {
   # Install only what is missing, so reruns are fast and quiet.

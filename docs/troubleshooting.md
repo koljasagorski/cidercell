@@ -61,17 +61,22 @@ usual cause. For the installer image (`--installer`) it also requires a **VALIDS
 pinned Kali signing key; a plain "good signature" from some other imported key is rejected by
 design.
 
-## ARTEX UI not reachable at localhost:8787
+## ARTEX UI not reachable at http://10.13.37.137:8787
 
-The VM is **headless**. You do **not** browse to the VM's IP. `bin/start.sh` opens an SSH tunnel
-`127.0.0.1:8787 → VM 127.0.0.1:8787`. Check:
+The VM is **headless**, but ARTEX is published on the VM's management IP, so you browse to it
+directly over the host-only vmnet — no SSH tunnel. Check, in order:
 
 ```sh
-ssh -S "$HOME/VMs/cidercell/run/tunnel.sock" -O check cidercell   # is the tunnel up?
-utmctl exec cidercell -- docker compose -f /opt/artex/ARTEX/docker-compose.yml ps   # are the containers healthy?
+ping -c1 10.13.37.137                                  # is the VM up on the mgmt net?
+ssh cider@10.13.37.137 'sudo nft list chain inet cidercell input | grep 8787'   # firewall allows the UI?
+ssh cider@10.13.37.137 'cd /opt/artex && docker compose ps'                     # containers healthy?
+ssh cider@10.13.37.137 'grep ARTEX_BIND_ADDR /opt/artex/.env'                   # bound to 10.13.37.137?
 ```
 
-ARTEX binds to `127.0.0.1` inside the VM on purpose; it is never exposed on the network.
+ARTEX binds to the **management IP only** (`ARTEX_BIND_ADDR=10.13.37.137`) and the firewall
+accepts port 8787 only on `mgmt0` from the management subnet, so the UI is never exposed on a
+target interface or the internet. If `ARTEX_BIND_ADDR` still reads `127.0.0.1`, re-run
+`bin/provision.sh 30-artex` to re-bind it.
 
 ## USB device not showing up in the VM
 

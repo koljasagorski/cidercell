@@ -46,7 +46,7 @@ if [ "$(get_env POSTGRES_PASSWORD)" = "change-me-please" ] || [ -z "$(get_env PO
   set_env POSTGRES_PASSWORD "$(openssl rand -hex 24)"
 fi
 [ -n "$(get_env ARTEX_RUNNER_TOKEN)" ] || set_env ARTEX_RUNNER_TOKEN "$(openssl rand -hex 32)"
-set_env ARTEX_BIND_ADDR 127.0.0.1         # UI via SSH tunnel only
+set_env ARTEX_BIND_ADDR "$MGMT_VM_IP"     # UI reachable from the Mac on the mgmt net (no tunnel)
 set_env ARTEX_SANDBOX required            # upstream default, stated explicitly
 set_env ARTEX_VERSION "$(git describe --tags --always)"
 set_env ARTEX_REVISION "$HEAD_COMMIT"
@@ -98,12 +98,13 @@ fi
 
 docker compose up -d --remove-orphans
 info "waiting for ARTEX health"
+health="http://$MGMT_VM_IP:$ARTEX_UI_PORT/api/health"
 for _ in $(seq 1 90); do
-  if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then break; fi
+  if curl -fsS "$health" >/dev/null 2>&1; then break; fi
   sleep 2
 done
-curl -fsS http://127.0.0.1:8787/api/health >/dev/null || die "ARTEX did not become healthy: docker compose logs --tail=120 artex"
-ok "ARTEX healthy on 127.0.0.1:8787 (sandbox: $(get_env ARTEX_SANDBOX))"
+curl -fsS "$health" >/dev/null || die "ARTEX did not become healthy: docker compose logs --tail=120 artex"
+ok "ARTEX healthy on $MGMT_VM_IP:$ARTEX_UI_PORT (sandbox: $(get_env ARTEX_SANDBOX))"
 
 # The one-time setup token: stored for the host, never printed.
 token="$(docker compose logs artex 2>/dev/null | grep -i 'setup token' | tail -1 | grep -oE '[A-Za-z0-9_-]{16,}' | tail -1 || true)"

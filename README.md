@@ -38,7 +38,7 @@ leaves the laptop. Plug in the USB-RJ45 dongle, click the icon, start testing.
 flowchart LR
   subgraph MAC["macOS host (Apple Silicon)"]
     APP["cidercell.app<br/>start / stop"]
-    BROWSER["Browser<br/>localhost:8787"]
+    BROWSER["Browser<br/>10.13.37.137:8787"]
     MLX["MLX server (optional)<br/>10.13.37.1:8080"]
     UTM["UTM / QEMU + HVF"]
   end
@@ -46,7 +46,7 @@ flowchart LR
   subgraph VM["Kali Linux arm64 VM · 10.13.37.137"]
     SSHD["sshd (mgmt only)"]
     subgraph DOCKER["Docker: ARTEX, ARTEX_SANDBOX=required"]
-      PANEL["artex panel<br/>127.0.0.1:8787"]
+      PANEL["artex panel<br/>10.13.37.137:8787"]
       RUNNER["artex-runner"]
       WORKER["artex-worker<br/>one per task"]
       EGRESS["egress proxy<br/>scope-gated"]
@@ -59,7 +59,8 @@ flowchart LR
   TARGET[("authorized<br/>target network")]
 
   APP --> UTM
-  BROWSER -- "SSH tunnel" --> SSHD --> PANEL
+  BROWSER -- "mgmt net" --> PANEL
+  BROWSER -. "SSH (admin)" .-> SSHD
   PANEL --> RUNNER --> WORKER --> EGRESS --> NIC --> TARGET
   PANEL -. "OpenAI-compatible API" .-> MLX
   UTM == "USB passthrough" ==> NIC
@@ -108,7 +109,7 @@ git clone https://github.com/koljasagorski/cidercell && cd cidercell
 bin/fetch-kali.sh    # download + verify the Kali arm64 cloud image
 bin/create-vm.sh     # build the UTM VM (asks once for permission to control UTM)
 bin/provision.sh     # kernel, firewall, Docker, ARTEX, tool modules
-bin/start.sh         # boot, tunnel, open ARTEX at http://localhost:8787
+bin/start.sh         # boot, open ARTEX at http://10.13.37.137:8787
 ```
 
 First-run niceties: `bin/setup-hooks.sh` installs the gitleaks pre-commit hook, and
@@ -116,8 +117,10 @@ First-run niceties: `bin/setup-hooks.sh` installs the gitleaks pre-commit hook, 
 modules and VM size. Prefer the app? `launcher/build.sh` builds `~/Applications/cidercell.app`,
 which runs `start.sh` on open and `stop.sh` on quit — no autostart.
 
-> The VM is **headless**: you reach ARTEX's web UI through an SSH tunnel at
-> `http://localhost:8787`, **not** by browsing to the VM's IP.
+> The VM is **headless**, but ARTEX's web UI is published on the VM's management IP, so you reach
+> it directly at **`http://10.13.37.137:8787`** on your Mac — no SSH tunnel. The bind address and
+> an `mgmt0`-scoped firewall rule keep it on the host-only management network, never on a target
+> interface or the internet.
 
 ## Documentation
 

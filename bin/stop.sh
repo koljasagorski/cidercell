@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop cidercell: tunnel -> MLX -> VM (clean guest shutdown, forced after a timeout).
+# Stop cidercell: MLX -> VM (clean guest shutdown, forced after a timeout).
 #
 #   bin/stop.sh            graceful shutdown (up to 60 s, then power off)
 #   bin/stop.sh --force    power off immediately
@@ -12,10 +12,10 @@ FORCE=0
 [ "${1:-}" = "--force" ] && FORCE=1
 TUNNEL_SOCK="$CC_RUN/tunnel.sock"
 
+# Older versions tunnelled the UI over SSH; close any leftover socket.
 if [ -S "$TUNNEL_SOCK" ]; then
   ssh -S "$TUNNEL_SOCK" -O exit cidercell >/dev/null 2>&1 || true
   rm -f "$TUNNEL_SOCK"
-  ok "tunnel closed"
 fi
 
 "$CC_ROOT/mlx/serve.sh" stop >/dev/null 2>&1 || true
