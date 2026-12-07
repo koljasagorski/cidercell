@@ -68,14 +68,16 @@ directly over the host-only vmnet — no SSH tunnel. Check, in order:
 
 ```sh
 ping -c1 10.13.37.137                                  # is the VM up on the mgmt net?
-ssh cider@10.13.37.137 'sudo nft list chain inet cidercell input | grep 8787'   # firewall allows the UI?
-ssh cider@10.13.37.137 'cd /opt/artex && docker compose ps'                     # containers healthy?
-ssh cider@10.13.37.137 'grep ARTEX_BIND_ADDR /opt/artex/.env'                   # bound to 10.13.37.137?
+ssh cider@10.13.37.137 'sudo nft list chain inet cidercell input | grep 8787'    # input allows the UI?
+ssh cider@10.13.37.137 'sudo nft list chain inet cidercell ui_guard'             # prerouting guard present?
+ssh cider@10.13.37.137 'cd /opt/artex && docker compose ps'                      # containers healthy?
+ssh cider@10.13.37.137 'grep ARTEX_BIND_ADDR /opt/artex/.env'                    # bound to 10.13.37.137?
 ```
 
-ARTEX binds to the **management IP only** (`ARTEX_BIND_ADDR=10.13.37.137`) and the firewall
-accepts port 8787 only on `mgmt0` from the management subnet, so the UI is never exposed on a
-target interface or the internet. If `ARTEX_BIND_ADDR` still reads `127.0.0.1`, re-run
+ARTEX binds to the **management IP only** (`ARTEX_BIND_ADDR=10.13.37.137`). The firewall accepts
+port 8787 on `mgmt0` from the management subnet, and the `ui_guard` prerouting chain drops UI
+traffic from any other interface before Docker's DNAT — so the UI is never exposed on a target
+interface or the internet. If `ARTEX_BIND_ADDR` still reads `127.0.0.1`, re-run
 `bin/provision.sh 30-artex` to re-bind it.
 
 ## USB device not showing up in the VM

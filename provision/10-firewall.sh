@@ -4,9 +4,10 @@
 # - Own table "inet cidercell", reloaded atomically; never "flush ruleset",
 #   which would wipe Docker's chains.
 # - Input: SSH and the ARTEX UI only from the management network on mgmt0.
-#   ARTEX publishes its UI bound to the mgmt IP ($MGMT_VM_IP) alone, and the
-#   input rule is scoped to mgmt0 + the mgmt subnet, so neither Docker port
-#   publishing nor the firewall ever exposes the UI on a target interface.
+#   ARTEX publishes its UI bound to the mgmt IP ($MGMT_VM_IP). Because Docker's
+#   DNAT in nat/prerouting bypasses the input chain, a dedicated prerouting
+#   guard (chain ui_guard) drops UI traffic arriving on anything but mgmt0/lo
+#   before that DNAT, so the panel is never reachable from a target interface.
 # - Target interfaces: inbound closed by default. `cidercell-net open <if>`
 #   opens one for tools that need listeners (Responder, mitm6, ntlmrelayx).
 # - Forward: no routing between the management network and target networks;
@@ -59,9 +60,9 @@ table inet cidercell {
     meta l4proto ipv6-icmp accept
     icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 20/second accept
     iifname "mgmt0" ip saddr @mgmt_net4 tcp dport 22 accept
-    # ARTEX web UI: reachable from the Mac over the host-only mgmt net, no SSH tunnel.
-    # Scoped to mgmt0 + the mgmt subnet exactly like SSH; Docker publishes the UI bound
-    # to $MGMT_VM_IP only, so it is never exposed on a passed-through target NIC.
+    # ARTEX web UI from the Mac over the host-only mgmt net (no SSH tunnel). This covers the
+    # docker-proxy / locally-delivered path; the DNAT path is handled in ui_guard (below),
+    # because Docker's prerouting DNAT bypasses this input chain entirely.
     iifname "mgmt0" ip saddr @mgmt_net4 tcp dport $ARTEX_UI_PORT accept
     # DHCP / DHCPv6 replies only on interfaces the operator brought up with DHCP
     iifname @dhcp_ifaces udp sport 67 udp dport 68 accept
@@ -84,6 +85,19 @@ table inet cidercell {
     # Nothing else is routed into or out of the management network.
     iifname "mgmt0" counter drop
     oifname "mgmt0" counter drop
+  }
+
+  # ARTEX publishes its UI with Docker, which installs a DNAT rule in nat/prerouting
+  # (priority -100, matching "! -i docker0"). That DNAT fires for a packet addressed to
+  # the mgmt IP no matter which NIC it arrived on, and the rewritten packet then takes the
+  # forward path -- never the input chain. So a host on a passed-through TARGET network
+  # could otherwise reach the panel at $MGMT_VM_IP:$ARTEX_UI_PORT. Drop that here, in a
+  # hook at priority -150 (before dstnat), scoped to the UI address+port on every interface
+  # except mgmt0 and loopback. The VM's own health check reaches the UI via lo; the Mac via
+  # mgmt0; a target NIC is dropped before DNAT can forward it to the container.
+  chain ui_guard {
+    type filter hook prerouting priority -150; policy accept;
+    ip daddr $MGMT_VM_IP tcp dport $ARTEX_UI_PORT iifname != { "mgmt0", "lo" } drop
   }
 }
 EOF

@@ -71,6 +71,9 @@ egress proxy. cidercell does **not** patch ARTEX or loosen that sandbox.
 
 The VM is headless. ARTEX publishes its UI bound to the VM's management IP alone
 (`10.13.37.137:8787`), so you browse to **`http://10.13.37.137:8787`** on your Mac directly — no
-SSH tunnel. The bind address plus an `mgmt0`-scoped firewall rule keep the UI on the host-only
-management network; it is never reachable from a passed-through target interface or the internet.
-`bin/start.sh` (and the launcher's *Open ARTEX UI*) open that URL for you.
+SSH tunnel. Two firewall rules keep it on the host-only management network: an `input` rule that
+accepts the port only from the mgmt subnet on `mgmt0`, and a **prerouting guard** that drops UI
+traffic arriving on any other interface *before* Docker's DNAT can forward it to the container
+(Docker's published-port DNAT bypasses the `input` chain, so the guard is what actually isolates
+the panel from a passed-through target NIC). It is never reachable from a target interface or the
+internet. `bin/start.sh` (and the launcher's *Open ARTEX UI*) open that URL for you.

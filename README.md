@@ -118,9 +118,10 @@ modules and VM size. Prefer the app? `launcher/build.sh` builds `~/Applications/
 which runs `start.sh` on open and `stop.sh` on quit — no autostart.
 
 > The VM is **headless**, but ARTEX's web UI is published on the VM's management IP, so you reach
-> it directly at **`http://10.13.37.137:8787`** on your Mac — no SSH tunnel. The bind address and
-> an `mgmt0`-scoped firewall rule keep it on the host-only management network, never on a target
-> interface or the internet.
+> it directly at **`http://10.13.37.137:8787`** on your Mac — no SSH tunnel. An `mgmt0`-scoped
+> input rule plus a prerouting guard (which drops UI traffic on any other interface before
+> Docker's DNAT) keep it on the host-only management network, never on a target interface or the
+> internet.
 
 ## Documentation
 
