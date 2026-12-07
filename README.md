@@ -77,8 +77,8 @@ flowchart LR
   worker container with no capabilities, reaching targets only through a proxy that
   enforces the scope you approved.
 - **Management network:** a private vmnet subnet (`10.13.37.0/24`) that only the Mac can
-  reach. The ARTEX UI stays on the VM's loopback and is reached through SSH, so it is never
-  exposed on a target network.
+  reach. The ARTEX UI is published on this network (`10.13.37.137:8787`) and firewalled off
+  every target interface, so you browse to it directly — no tunnel (see the note below).
 
 ## Feature modules
 
@@ -86,11 +86,13 @@ Every module can be switched on or off in `cidercell.conf`.
 
 | Module | What you get | Status |
 | --- | --- | --- |
-| `web` | nuclei, httpx, katana, ffuf, dalfox, sqlmap, subfinder, dnsx | 🚧 in progress |
-| `ad` | netexec, impacket, bloodhound-python, responder, mitm6, certipy-ad, kerbrute, enum4linux-ng, ldapdomaindump, masscan | 🚧 in progress |
-| `wifi` | aircrack-ng, hcxdumptool, hcxtools, drivers and firmware for common injection chipsets | 🚧 in progress |
-| `creds` | hashcat (CPU), john | 🚧 in progress |
-| `secrets` | trufflehog, gitleaks | 🚧 in progress |
+| `web` | nuclei, httpx, katana, ffuf, dalfox, sqlmap, subfinder, dnsx | ✅ ready |
+| `ad` | netexec, impacket, bloodhound-python, responder, mitm6, certipy-ad, kerbrute, enum4linux-ng, ldapdomaindump, masscan | ✅ ready |
+| `wifi` | aircrack-ng, hcxdumptool, hcxtools, drivers and firmware for common injection chipsets | ✅ ready |
+| `creds` | hashcat (CPU), john | ✅ ready |
+| `secrets` | trufflehog, gitleaks | ✅ ready |
+| `worker-plus` | **Stufe 1** — SMB/AD/LDAP/Kerberos/ADCS tooling the agent runs through the task's scope-gated SOCKS proxy (`pc <tool>`); the ARTEX sandbox stays unchanged | ✅ ready · on by default |
+| `rawops` | **Stufe 2** — a separate, scope-gated, token-authenticated MCP helper that lets the agent run raw-packet / L2 tools (nmap `-sS`/`-sU`/`-O`, arp-scan, Responder, mitm6, tcpdump); see [docs/rawops.md](docs/rawops.md) | ✅ ready · off by default |
 | `mlx` | local LLM on the host via `mlx_lm.server`, fully offline | 📋 planned |
 | `kritis-reporting` | report templates for German critical-infrastructure audits | 📋 planned |
 
@@ -150,9 +152,11 @@ Only adapters that were tested with cidercell are listed. Tested something? Open
   captured.
 - **arm64 only.** Tools without an arm64 build are documented, not emulated.
 - **The Mac's internal Wi-Fi card cannot be passed through.** Bring a USB adapter.
-- **ARTEX agents cannot send raw packets.** By design, sandbox workers have no
-  capabilities. ARP, SYN and UDP scans and poisoning tools (Responder, mitm6) are run by you
-  in the VM, not by the agent.
+- **ARTEX sandbox workers cannot send raw packets.** By design they drop all capabilities,
+  so raw-packet / L2 tools (ARP, SYN/UDP scans, Responder, mitm6) are never available inside a
+  worker. You run them yourself in the VM, or — opt-in — let the agent drive them through the
+  separate, scope-gated, token-authenticated `rawops` helper (`MOD_RAWOPS`, off by default; see
+  [docs/rawops.md](docs/rawops.md)).
 - **The Kali cloud image's checksum file is not GPG-signed.** The SHA256 is verified over
   HTTPS; `bin/fetch-kali.sh --installer` offers the fully signed installer ISO instead.
 - **Prototype.** Expect rough edges, and read the scripts before you run them.
@@ -176,11 +180,12 @@ Only adapters that were tested with cidercell are listed. Tested something? Open
 - [x] Repository skeleton, gitleaks pre-commit hook
 - [x] Verified Kali arm64 image download and qcow2 conversion
 - [x] Scripted UTM VM creation (AppleScript + config.plist), cloud-init first boot
-- [ ] Provisioning: generic kernel, nftables, Docker, ARTEX pinned to `v0.7.1`
-- [ ] Tool modules `web`, `ad`, `wifi`, `creds`, `secrets`
-- [ ] `artex-worker-plus`: optional worker image with internal-network tooling over SOCKS
-- [ ] Launcher app (start/stop on open/quit, crash recovery)
-- [ ] Optional MLX backend on the host
+- [x] Provisioning: generic kernel, nftables, Docker, ARTEX pinned to `v0.7.1`
+- [x] Tool modules `web`, `ad`, `wifi`, `creds`, `secrets`
+- [x] `artex-worker-plus`: optional worker image with internal-network tooling over SOCKS (Stufe 1)
+- [x] `rawops`: optional scope-gated MCP helper for agent raw-packet / L2 tools (Stufe 2)
+- [x] Launcher app (start/stop on open/quit, crash recovery)
+- [ ] Optional MLX backend on the host (scripted; not yet validated on-device)
 - [ ] Hardware compatibility reports
 - [ ] `kritis-reporting` templates
 
